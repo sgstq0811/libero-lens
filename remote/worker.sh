@@ -7,6 +7,7 @@ mkdir -p runs/oft/locks logs
 while read S CO RN; do
   tag=$CO; extra=""
   if [ -n "$RN" ]; then
+    tag=${CO}__$RN
     [ "$RN" = nafnet ] && port=$((9100 + G)) || port=$((9000 + G))
     extra="--restore $RN --restore_url http://127.0.0.1:$port/"
   fi
