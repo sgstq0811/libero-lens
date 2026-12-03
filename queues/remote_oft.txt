@@ -1,0 +1,50 @@
+libero_10 raindrop_s3_both
+libero_object raindrop_s3_both
+libero_spatial raindrop_s3_both
+libero_10 condensation_s3_both
+libero_goal condensation_s3_both
+libero_object condensation_s3_both
+libero_spatial condensation_s3_both
+libero_10 dust_s3_both
+libero_goal dust_s3_both
+libero_object dust_s3_both
+libero_spatial dust_s3_both
+libero_goal raindrop_s2_both
+libero_spatial raindrop_s2_both
+libero_10 condensation_s2_both
+libero_goal dust_s2_both
+libero_object dust_s2_both
+libero_10 blackout_s3_ext
+libero_goal blackout_s3_ext
+libero_spatial clean histoformer
+libero_object clean histoformer
+libero_goal clean histoformer
+libero_10 clean histoformer
+libero_spatial raindrop_s3_both histoformer
+libero_object raindrop_s3_both histoformer
+libero_goal raindrop_s3_both histoformer
+libero_10 raindrop_s3_both histoformer
+libero_spatial condensation_s3_both histoformer
+libero_object condensation_s3_both histoformer
+libero_goal condensation_s3_both histoformer
+libero_10 condensation_s3_both histoformer
+libero_spatial dust_s3_both histoformer
+libero_object dust_s3_both histoformer
+libero_goal dust_s3_both histoformer
+libero_10 dust_s3_both histoformer
+libero_spatial clean nafnet
+libero_object clean nafnet
+libero_goal clean nafnet
+libero_10 clean nafnet
+libero_spatial raindrop_s3_both nafnet
+libero_object raindrop_s3_both nafnet
+libero_goal raindrop_s3_both nafnet
+libero_10 raindrop_s3_both nafnet
+libero_spatial condensation_s3_both nafnet
+libero_object condensation_s3_both nafnet
+libero_goal condensation_s3_both nafnet
+libero_10 condensation_s3_both nafnet
+libero_spatial dust_s3_both nafnet
+libero_object dust_s3_both nafnet
+libero_goal dust_s3_both nafnet
+libero_10 dust_s3_both nafnet

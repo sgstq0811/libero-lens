@@ -1,0 +1,16 @@
+#!/bin/bash
+# usage: bash remote/status.sh  -> one line per job: lines written / DONE, and success rate so far
+source remote/env.sh
+$PY - <<'P'
+import json, glob, os
+for q in open("queues/remote_oft.txt"):
+    s, c, *rn = q.split(); tag = c + (f"__{rn[0]}" if rn else "")
+    f = f"runs/oft/{s}__{tag}.jsonl"
+    rows = {}
+    if os.path.exists(f):
+        for r in map(json.loads, open(f)):
+            rows[(r["task"], r["ep"])] = r["success"]
+    done = os.path.exists(f"runs/oft/locks/{s}__{tag}/DONE")
+    sr = f"{100*sum(rows.values())/len(rows):5.1f}" if rows else "  -  "
+    print(f"{s:15s} {tag:36s} {len(rows):4d}/500 SR {sr} {'DONE' if done else ''}")
+P
