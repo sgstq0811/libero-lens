@@ -1,0 +1,10 @@
+libero_goal raindrop_s3_both nafnet
+libero_10 raindrop_s3_both nafnet
+libero_spatial condensation_s3_both nafnet
+libero_object condensation_s3_both nafnet
+libero_goal condensation_s3_both nafnet
+libero_10 condensation_s3_both nafnet
+libero_spatial dust_s3_both nafnet
+libero_object dust_s3_both nafnet
+libero_goal dust_s3_both nafnet
+libero_10 dust_s3_both nafnet

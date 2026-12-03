@@ -1,9 +1,10 @@
 #!/bin/bash
 # usage: bash remote/status.sh  -> one line per job: lines written / DONE, and success rate so far
 source remote/env.sh
-$PY - <<'P'
+$PY - "$@" <<'P'
 import json, glob, os
-for q in open("queues/remote_oft.txt"):
+import sys
+for q in open(sys.argv[1] if len(sys.argv) > 1 else "queues/remote_oft.txt"):
     s, c, *rn = q.split(); tag = c + (f"__{rn[0]}" if rn else "")
     f = f"runs/oft/{s}__{tag}.jsonl"
     rows = {}
