@@ -12,6 +12,7 @@ Sun Yat-sen University &nbsp;·&nbsp; Tsinghua University
 [![Logs](https://img.shields.io/badge/logs-674k%20episodes-2ea44f.svg)](https://github.com/sgstq0811/libero-lens/releases/tag/v1.0)
 [![LIBERO](https://img.shields.io/badge/built%20on-LIBERO-blue.svg)](https://github.com/Lifelong-Robot-Learning/LIBERO)
 ![Python](https://img.shields.io/badge/python-3.10-3776ab.svg)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 <img src="assets/teaser.jpg" width="100%" alt="LIBERO-Lens contamination at three severities on the external and wrist camera">
 
@@ -161,3 +162,7 @@ remote/, requirements/   environment setup for OpenVLA-OFT on another machine
 ## Acknowledgements
 
 LIBERO-Lens builds on [LIBERO](https://github.com/Lifelong-Robot-Learning/LIBERO), [openpi](https://github.com/Physical-Intelligence/openpi), [OpenVLA](https://github.com/openvla/openvla), [OpenVLA-OFT](https://github.com/moojink/openvla-oft), [UniVLA](https://github.com/OpenDriveLab/UniVLA), [NAFNet](https://github.com/megvii-research/NAFNet), and [Histoformer](https://github.com/sunshangquan/Histoformer). We thank their authors for releasing code and checkpoints.
+
+## License
+
+LIBERO-Lens is released under the [MIT License](LICENSE). Third-party code in `code/archs/` and the restoration weights keep the licenses of their original projects.
