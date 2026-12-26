@@ -21,7 +21,10 @@ TYPES = ["raindrop", "condensation", "dust"]  # smudge merged into condensation 
 SEV = {
     # v4 (released): levels calibrated on pi0.5 with a 400-episode pilot per candidate (official init states 0-9)
     # to span roughly 85-90% / 55-65% / 30% success. Smudge is merged into condensation (pilot levels kept below).
-    "raindrop": {1: dict(n=30, r=(8, 20)), 2: dict(n=40, r=(8, 22)), 3: dict(n=58, r=(9, 23))},
+    "raindrop": {1: dict(n=30, r=(8, 20)), 2: dict(n=40, r=(8, 22)), 3: dict(n=58, r=(9, 23)),
+                 # "p": photo-matched level (arXiv extension): median coverage / drop count / radius of the RainDrop
+                 # photographs (13.8% / 68 / 1.34% of height) -> rendered 13.7% / 58 / 1.68% (search_photo_level.py)
+                 "p": dict(n=100, r=(6, 14))},
     "condensation": {1: dict(t=0.2, cov=0.95, floor=0.45), 2: dict(t=0.15, cov=0.95, floor=0.65),
                      3: dict(t=0.12, cov=1.0, floor=0.70)},
     "dust": {1: dict(n=170, r=(3, 12), a=0.8), 2: dict(n=240, r=(4, 13), a=0.85), 3: dict(n=340, r=(4, 14), a=0.89)},
@@ -39,8 +42,9 @@ def _lowfreq(rng, H, W, scale=8):
 class Contamination:
     """One camera's contaminant layer for one episode."""
 
-    def __init__(self, ctype, severity, seed, H=256, W=256, dynamic=False, horizon=300):
+    def __init__(self, ctype, severity, seed, H=256, W=256, dynamic=False, horizon=300, redraw=False):
         self.ctype, self.sev, self.H, self.W = ctype, severity, H, W
+        self.redraw = redraw  # control: draw a fresh layer of the same severity on every frame (not lens-attached)
         self.dynamic, self.horizon = dynamic, max(horizon, 1)
         self.rng = np.random.default_rng(seed)
         self.t = 0
@@ -50,7 +54,13 @@ class Contamination:
         if ctype == "blackout":  # camera-reliance probe: the view carries no information
             return
         p = SEV[ctype][severity]
+        self.p = p
         getattr(self, "_init_" + ctype)(p)
+        if self.redraw and ctype == "raindrop":  # bank of independent layers; one is drawn at random for every frame
+            self.bank = [(self.mapx, self.mapy, self.M, self.shade)]
+            for _ in range(15):
+                self._init_raindrop(p)
+                self.bank.append((self.mapx, self.mapy, self.M, self.shade))
 
     # ---------------- raindrops ----------------
     def _init_raindrop(self, p):
@@ -189,6 +199,8 @@ class Contamination:
         if self.ctype == "blackout":
             self.t += 1
             return np.zeros_like(img)
+        if self.redraw and self.t > 0 and self.ctype == "raindrop":
+            self.mapx, self.mapy, self.M, self.shade = self.bank[int(self.rng.integers(len(self.bank)))]
         out = getattr(self, "_apply_" + self.ctype)(img)
         self.t += 1
         return np.clip(out, 0, 255).astype(np.uint8)
@@ -196,16 +208,34 @@ class Contamination:
 
 def make_pair(cond, episode_seed, H=256, W=256, horizon=300):
     """cond: dict(type, sev, cams in {'both','ext','wrist'}, dynamic). Returns (ext_fn, wrist_fn)."""
+    if cond["type"].endswith("5"):  # v5 prototype layers (lens5.py); v4 below is unchanged
+        import lens5
+        return lens5.make_pair(cond, episode_seed, H, W, horizon)
+    if cond["type"][-1] in "6R":  # recalibrated v5 layers (lens6.py): 6 = calibration candidate, R = released S1-S3
+        import lens6
+        return lens6.make_pair(cond, episode_seed, H, W, horizon)
     c = cond
-    dyn = c.get("dynamic", False)
-    ext = Contamination(c["type"], c["sev"] if c["cams"] in ("both", "ext") else 0, episode_seed * 2 + 1, H, W, dyn, horizon)
-    wri = Contamination(c["type"], c["sev"] if c["cams"] in ("both", "wrist") else 0, episode_seed * 2 + 2, H, W, dyn, horizon)
+    dyn, rd = c.get("dynamic", False), c.get("redraw", False)
+    horizon = max(1, int(round(horizon * c.get("hfrac", 1.0))))  # dynh: the layer completes within half the step budget
+    se = c["sev_ext"] if "sev_ext" in c else (c["sev"] if c["cams"] in ("both", "ext") else 0)
+    sw = c["sev_wri"] if "sev_wri" in c else (c["sev"] if c["cams"] in ("both", "wrist") else 0)
+    ext = Contamination(c["type"], se, episode_seed * 2 + 1, H, W, dyn, horizon, rd)
+    wri = Contamination(c["type"], sw, episode_seed * 2 + 2, H, W, dyn, horizon, rd)
     return ext, wri
 
 
 def parse_cond(name):
-    """'clean' or '<type>_s<k>_<cams>[_dyn]' e.g. raindrop_s2_both, dust_s3_wrist_dyn."""
+    """'clean' or '<type>_s<k>_<cams>[_dyn|_dynh|_rf]' e.g. raindrop_s2_both, dust_s3_wrist_dyn, raindrop_sp_both
+    (photo-matched level), or '<type>_e<i>w<j>' (independent severities i, j in 0-3 on the external and wrist camera)."""
     if name == "clean":
         return dict(type="clean", sev=0, cams="both", dynamic=False)
     parts = name.split("_")
-    return dict(type=parts[0], sev=int(parts[1][1:]), cams=parts[2], dynamic=len(parts) > 3 and parts[3] == "dyn")
+    if parts[1][0] == "e" and "w" in parts[1]:
+        i, j = parts[1][1:].split("w")
+        return dict(type=parts[0], sev=max(int(i), int(j)), sev_ext=int(i), sev_wri=int(j), cams="both", dynamic=False, redraw=False)
+    k = parts[1][1:]
+    sfx = parts[3] if len(parts) > 3 else ""
+    d = dict(type=parts[0], sev=int(k) if k.isdigit() else k, cams=parts[2], dynamic=sfx in ("dyn", "dynh"), redraw=sfx == "rf")
+    if sfx == "dynh":
+        d["hfrac"] = 0.5
+    return d

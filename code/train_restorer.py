@@ -22,6 +22,7 @@ ap.add_argument("--out", required=True)
 ap.add_argument("--iters", type=int, default=40000)
 ap.add_argument("--stride", type=int, default=10)
 ap.add_argument("--bs", type=int, default=16)
+ap.add_argument("--types", default="")  # comma list of families to train on (default: all); used for the held-out-family test
 args = ap.parse_args()
 os.makedirs(args.out, exist_ok=True)
 
@@ -46,6 +47,7 @@ def load_frames():
     return arr
 
 
+TYPES = args.types.split(",") if args.types else lens.TYPES
 frames = load_frames()
 print("frames", frames.shape, flush=True)
 H, W = frames.shape[1:3]
@@ -53,7 +55,7 @@ H, W = frames.shape[1:3]
 
 def sample_pair(rng):
     x = np.array(frames[rng.integers(len(frames))])
-    ctype = lens.TYPES[rng.integers(len(lens.TYPES))]
+    ctype = TYPES[rng.integers(len(TYPES))]
     sev = int(rng.integers(1, 4))
     dyn = bool(rng.random() < 0.5)
     c = lens.Contamination(ctype, sev, int(rng.integers(1 << 31)) | (1 << 31), H, W, dynamic=dyn, horizon=300)

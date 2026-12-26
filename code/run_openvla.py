@@ -4,9 +4,10 @@ num_steps_wait, max steps, gripper normalisation/inversion, seed 7, default init
 The only change: the third-person frame passes through the episode's lens contamination after the 180-degree
 flip and before the official lanczos resize. OpenVLA sees no wrist camera. One JSON line per episode.
 Run from inside the openvla repo root (OPENVLA_ROOT) so that `experiments.robot` imports resolve."""
-import json, os, pathlib, sys, time, zlib
+import dataclasses, json, os, pathlib, sys, time, zlib
 from dataclasses import dataclass
 
+import tensorflow as _tf; _tf.config.set_visible_devices([], "GPU")  # TF only resizes images; keep it off the GPUs (6 processes each grabbing GPU memory abort EGL)
 import draccus
 import numpy as np
 
@@ -17,9 +18,9 @@ sys.path.insert(0, OV)
 import lens, iqa  # noqa: E402
 from libero.libero import benchmark  # noqa: E402
 from experiments.robot.libero.libero_utils import get_libero_dummy_action, get_libero_env, quat2axisangle, resize_image  # noqa: E402
-from experiments.robot.openvla_utils import get_processor  # noqa: E402
-from experiments.robot.robot_utils import (get_action, get_image_resize_size, get_model, invert_gripper_action,  # noqa: E402
+from experiments.robot.robot_utils import (get_image_resize_size, invert_gripper_action,  # noqa: E402
                                            normalize_gripper_action, set_seed_everywhere)
+from vla_proc import PolicyProc  # noqa: E402  (model runs in a child process, see vla_proc.py)
 
 MAX_STEPS = dict(libero_spatial=220, libero_object=280, libero_goal=300, libero_10=520)
 CKPT = {s: f"openvla/openvla-7b-finetuned-{s.replace('_', '-')}" for s in MAX_STEPS}
@@ -51,11 +52,8 @@ def main(cfg: Cfg):
         cfg.pretrained_checkpoint = CKPT[cfg.task_suite_name]
     set_seed_everywhere(cfg.seed)
     cfg.unnorm_key = cfg.task_suite_name
-    model = get_model(cfg)
-    if cfg.unnorm_key not in model.norm_stats and f"{cfg.unnorm_key}_no_noops" in model.norm_stats:
-        cfg.unnorm_key = f"{cfg.unnorm_key}_no_noops"
-    assert cfg.unnorm_key in model.norm_stats
-    processor = get_processor(cfg)
+    pol = PolicyProc("openvla", dataclasses.asdict(cfg) | {"unnorm_key": cfg.unnorm_key}, OV)
+    cfg.unnorm_key = pol.unnorm_key
     resize_size = get_image_resize_size(cfg)
     suite = benchmark.get_benchmark_dict()[cfg.task_suite_name]()
     tasks = [int(t) for t in cfg.tasks.split(",")] if cfg.tasks else list(range(suite.n_tasks))
@@ -100,7 +98,7 @@ def main(cfg: Cfg):
                         observation = {"full_image": resize_image(img, (resize_size, resize_size)),
                                        "state": np.concatenate((obs["robot0_eef_pos"], quat2axisangle(obs["robot0_eef_quat"]),
                                                                 obs["robot0_gripper_qpos"]))}
-                        action = get_action(cfg, model, observation, desc, processor=processor)
+                        action = pol.act(observation, desc)
                         action = normalize_gripper_action(action, binarize=True)
                         action = invert_gripper_action(action)
                         obs, reward, done_, info = env.step(action.tolist())
@@ -117,6 +115,7 @@ def main(cfg: Cfg):
                     f.write(json.dumps(rec) + "\n")
                 print(f"{cname} task {task_id} ep {ep} success {success} {rec['sec']}s", flush=True)
             env.close()
+    pol.close()
 
 
 if __name__ == "__main__":
